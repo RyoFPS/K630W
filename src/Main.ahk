@@ -2,13 +2,16 @@
 #SingleInstance Ignore
 #Include Socd.ahk
 #Include Settings.ahk
+#Include Profiles.ahk
+#Include ProfileRouter.ahk
+#Include ProfileEditor.ahk
 #Include InputViewer.ahk
 #Include Lib\AutoHotInterception.ahk
 SetWorkingDir(A_ScriptDir)
 if A_Args.Length && A_Args[1] = '/smoke' {
-    check := Socd('Neutral', (key, state) => 0)
-    check.SetKey('left', 1)
-    check.ReleaseAll()
+    smokeEngine := Socd('Neutral', (key, state) => 0)
+    smokeEngine.SetKey('left', 1)
+    smokeEngine.ReleaseAll()
     FileAppend('PASS executable smoke`n', '*')
     ExitApp(0)
 }
@@ -24,24 +27,29 @@ if A_IsCompiled || A_LineFile = A_ScriptFullPath {
 }
 
 class RemapApp {
-    Inputs := Map('up', 0x12, 'left', 0x1F, 'down', 0x20, 'right', 0x21)
-    Outputs := Map('up', 0x11, 'left', 0x1E, 'down', 0x1F, 'right', 0x20)
+    Router := 0
+    Editor := 0
+    Generation := 0
+    Suppressed := Map()
+    PhysicalHeld := Map()
+    Monitoring := false
+    Mode := 'Neutral'
     Target := 0
     Stopping := false
-    NumberHeld := false
     SetupIds := []
     Subscribed := []
     __New() {
         OnExit(ObjBindMethod(this, 'Cleanup'))
         try {
             this.Settings := Settings(A_ScriptDir '\settings.ini')
+            this.Mode := this.Settings.Mode
+            this.Profiles := Profiles(A_ScriptDir '\profiles.ini')
             if RegRead('HKLM\SYSTEM\CurrentControlSet\Services\keyboard', 'Type', 0) != 1 {
                 MsgBox('Driver Interception belum terpasang. Jalankan Install Driver.cmd, restart Windows, lalu buka aplikasi lagi.', 'K630W Remap', 'Icon!')
                 ExitApp()
             }
             this.AHI := AutoHotInterception()
             this.Devices := this.AHI.GetDeviceList()
-            this.Engine := Socd(this.Settings.Mode, ObjBindMethod(this, 'Emit'))
             this.Viewer := InputViewer(ObjBindMethod(this, 'HideViewer'))
             this.BuildMenu()
             if !(A_Args.Length && A_Args[1] = '/setup') && this.Settings.Handle != '' {
@@ -66,21 +74,33 @@ class RemapApp {
         for mode in Socd.Modes
             this.SocdMenu.Add(mode, ObjBindMethod(this, 'ChangeMode'))
         A_TrayMenu.Delete()
+        this.ProfileMenu := Menu()
+        for p in this.Profiles.Items {
+            this.ProfileMenu.Add(p.Name, ObjBindMethod(this, 'SelectProfile', p.Id))
+            if p.Id = this.Profiles.Active
+                this.ProfileMenu.Check(p.Name)
+        }
+        A_TrayMenu.Add('Profil Game', this.ProfileMenu)
+        A_TrayMenu.Add('Pengaturan Profil...', ObjBindMethod(this, 'OpenEditor'))
         A_TrayMenu.Add('SOCD', this.SocdMenu)
         A_TrayMenu.Add('Input Viewer', ObjBindMethod(this, 'ToggleViewer'))
         A_TrayMenu.Add()
         A_TrayMenu.Add('Keluar', (*) => ExitApp())
         this.RefreshMenu()
+        if this.Viewer.Visible
+            A_TrayMenu.Check('Input Viewer')
     }
     RefreshMenu() {
         for mode in Socd.Modes
             this.SocdMenu.Uncheck(mode)
-        this.SocdMenu.Check(this.Engine.Mode)
-        A_IconTip := 'K630W Remap - ' this.Engine.Mode
+        this.SocdMenu.Check(this.Mode)
+        A_IconTip := 'K630W - ' this.Profiles.Get(this.Profiles.Active).Name ' - ' this.Mode
     }
     ChangeMode(mode, *) {
         Critical()
-        this.Engine.SetMode(mode)
+        if IsObject(this.Router)
+            this.Router.Engine.SetMode(mode)
+        this.Mode := mode
         this.RefreshMenu()
         try this.Settings.SaveMode(mode)
         catch as err
@@ -164,49 +184,137 @@ class RemapApp {
     }
     StartRemap(id) {
         this.Target := id
-        for direction, code in this.Inputs {
-            this.AHI.SubscribeKey(id, code, true, ObjBindMethod(this, 'KeyEvent', direction))
-            this.Subscribed.Push(code)
-        }
-        this.AHI.SubscribeKey(id, GetKeySC('2'), true, ObjBindMethod(this, 'NumberEvent'))
-        this.Subscribed.Push(GetKeySC('2'))
+        this.AHI.SubscribeKeyboard(id, false, ObjBindMethod(this, 'ObserveKey'))
+        this.Monitoring := true
+        this.InstallRouting(this.Profiles.Get(this.Profiles.Active))
         if this.Settings.ViewerEnabled
             this.SetViewerEnabled(true)
-        TrayTip('ESDF -> WASD dan 2 -> 1 aktif. Klik kanan ikon tray untuk SOCD atau Keluar.', 'K630W Remap')
+        TrayTip('Profil ' this.Profiles.Get(this.Profiles.Active).Name ' aktif. Lepaskan tombol sebelum berganti profil.', 'K630W Remap')
     }
-    KeyEvent(direction, state) {
+    InstallRouting(profile, held := unset) {
+        this.Generation++
+        this.Router := ProfileRouter(profile, this.Mode, ObjBindMethod(this, 'SendOutput'))
+        this.Suppressed := Map()
+        if IsSet(held)
+            for code in held
+                if this.Router.Sources.Has(code)
+                    this.Suppressed[code] := true
+        this.Viewer.Configure(profile)
+        for code in this.Router.Sources {
+            this.AHI.SubscribeKey(this.Target, code, true, ObjBindMethod(this, 'KeyEvent', this.Generation, code))
+            this.Subscribed.Push(code)
+        }
+    }
+    StopRouting() {
+        this.Generation++
+        failure := ''
+        if IsObject(this.Router) {
+            try this.Router.ReleaseAll()
+            catch as err
+                failure := err.Message
+        }
+        pending := []
+        for code in this.Subscribed {
+            try this.AHI.UnsubscribeKey(this.Target, code)
+            catch as err {
+                failure := err.Message
+                pending.Push(code)
+            }
+        }
+        this.Subscribed := pending
+        if !IsObject(this.Router) || !this.Router.Owners.Count
+            this.Router := 0
+        if failure != ''
+            throw Error(failure)
+    }
+    KeyEvent(generation, code, state) {
         Critical()
-        if !this.Stopping
-            this.Engine.SetKey(direction, state)
-    }
-    Emit(direction, state) {
-        this.AHI.SendKeyEvent(this.Target, this.Outputs[direction], state)
-        this.Viewer.SetKey(direction, state)
-    }
-    NumberEvent(state) {
-        Critical()
-        if this.Stopping
+        if this.Stopping || generation != this.Generation || !IsObject(this.Router)
             return
-        this.NumberHeld := state = 1
-        this.AHI.SendKeyEvent(this.Target, GetKeySC('1'), state)
-        this.Viewer.SetKey('one', state)
+        this.ObserveKey(code, state)
+        if this.Suppressed.Has(code) {
+            if !state
+                this.Suppressed.Delete(code)
+            return
+        }
+        this.Router.Key(code, state)
+    }
+    ObserveKey(code, state) {
+        Critical()
+        if state
+            this.PhysicalHeld[code] := true
+        else {
+            if this.PhysicalHeld.Has(code)
+                this.PhysicalHeld.Delete(code)
+            if this.Suppressed.Has(code)
+                this.Suppressed.Delete(code)
+        }
+    }
+    SendOutput(code, state) {
+        this.AHI.SendKeyEvent(this.Target, code, state)
+        this.Viewer.SetOutput(code, state)
+    }
+    SelectProfile(id, *) {
+        if IsObject(this.Editor) {
+            this.Editor.Window.Show()
+            return
+        }
+        try this.CommitProfiles(this.Profiles.Items, id)
+        catch as err
+            MsgBox(err.Message, 'Profil gagal diganti', 'Icon!')
+    }
+    OpenEditor(*) {
+        if !IsObject(this.Editor)
+            this.Editor := ProfileEditor(this)
+        this.Editor.Window.Show()
+    }
+    CommitProfiles(items, active) {
+        Critical()
+        Profiles.Validate(items, active)
+        old := Profiles.Copy(this.Profiles.Get(this.Profiles.Active))
+        held := this.PhysicalHeld.Clone()
+        if IsObject(this.Router)
+            for code in this.Router.Down
+                held[code] := true
+        for p in items
+            if p.Id = active
+                next := p
+        try {
+            if this.Target {
+                this.StopRouting()
+                this.InstallRouting(next, held)
+            }
+            this.Profiles.Save(items, active)
+        } catch as err {
+            if this.Target {
+                try {
+                    this.StopRouting()
+                    this.InstallRouting(old, held)
+                } catch as rollback {
+                    this.Stopping := true
+                    try this.StopRouting()
+                    throw Error('Remap dihentikan karena pemulihan profil gagal. Buka ulang aplikasi.`n' err.Message '`n' rollback.Message)
+                }
+            }
+            throw err
+        }
+        this.Stopping := false
+        this.BuildMenu()
+        TrayTip('Profil ' next.Name ' aktif. Lepaskan semua tombol sebelum melanjutkan.', 'K630W Remap')
     }
     Cleanup(*) {
         Critical()
         this.Stopping := true
-        if this.HasOwnProp('Engine') {
-            try this.Engine.ReleaseAll()
-        }
         if this.HasOwnProp('AHI') {
-            if this.NumberHeld {
-                try this.AHI.SendKeyEvent(this.Target, GetKeySC('1'), 0)
-                this.NumberHeld := false
-            }
             try this.StopSetup()
-            for code in this.Subscribed {
-                try this.AHI.UnsubscribeKey(this.Target, code)
+            try this.StopRouting()
+            if this.Monitoring {
+                try this.AHI.UnsubscribeKeyboard(this.Target)
+                this.Monitoring := false
             }
         }
+        if IsObject(this.Editor)
+            this.Editor.Window.Destroy()
         if this.HasOwnProp('Viewer')
             this.Viewer.Destroy()
     }

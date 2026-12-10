@@ -1,26 +1,38 @@
 # K630W Remap
 
-Aplikasi Windows x64: ESDF pada satu K630W menjadi WASD, serta tombol fisik 2 menjadi 1. Keyboard lain tidak diberi remap. Jalankan manual; tidak ada autostart, combo, atau turbo.
+Aplikasi Windows x64: Spacebar pada satu K630W menjadi W, S/D/F menjadi A/S/D, serta tombol fisik 2 menjadi 1. E kembali mengirim E. Keyboard lain tidak diberi remap. Jalankan manual; tidak ada autostart, combo, atau turbo.
 
 ## Penggunaan
 
 1. Driver Interception sudah dipasang pada PC ini. **Restart Windows sekali sebelum memakai aplikasi.** Untuk PC lain, jalankan `dist/Install Driver.cmd`, setujui UAC, lalu restart.
 2. Colok K630W dan keyboard utama. Buka `dist/K630W Remap.exe`.
-3. Pada setup pertama, tekan lalu **lepas S pada K630W**, bukan keyboard utama. Pastikan itulah keyboard yang kamu tekan sebelum klik **Simpan K630W dan aktifkan**. Jangan menahan ESDF saat aktivasi.
+3. Pada setup pertama, tekan lalu **lepas S pada K630W**, bukan keyboard utama. Pastikan itulah keyboard yang kamu tekan sebelum klik **Simpan K630W dan aktifkan**. Jangan menahan Space/S/D/F saat aktivasi.
 4. Setelah setup, aplikasi masuk tray dekat jam Windows. Klik kanan ikon untuk memilih **SOCD** atau **Keluar**. Windows mungkin menyembunyikan ikon di tombol panah tray.
 5. Mode terakhir dan identitas keyboard disimpan di `settings.ini` di samping EXE. Neutral hanya default pertama kali atau jika nilai tersimpan tidak valid.
+
+## Profil game dan editor mapping
+
+- Klik kanan tray -> **Profil Game** untuk memilih Default, DBFZ, atau profil yang kamu tambahkan. Profil terakhir otomatis dipakai saat aplikasi dibuka lagi.
+- **Default** mempertahankan Space -> W, S -> A, D -> S, F -> D, dan 2 -> 1. **DBFZ** menambahkan H -> P. P fisik tetap menghasilkan P. Jika H dan P ditahan bersama, output P baru dilepas setelah keduanya dilepas.
+- Klik **Pengaturan Profil...**, pilih profil, lalu atur tombol fisik dan output untuk empat arah. Untuk mapping tambahan, pilih tombol di bawah tabel dan klik **Tambah mapping**. Untuk mengubah/hapus, pilih baris tabel lalu klik **Ubah pilihan** / **Hapus pilihan**.
+- **Tambah Profil** membuat salinan profil tersimpan yang dipilih dengan nama baru. **Simpan dan Terapkan** menyimpan dan langsung mengaktifkan profil; **Batal** / X bisa membuang perubahan yang belum disimpan. Profil belum bisa di-rename atau dihapus pada versi ini.
+- **SOCD tetap satu pilihan global**, demikian juga pilihan Input Viewer. Mengganti profil tidak mengubah keduanya. Viewer mengikuti output arah dan mapping tambahan profil aktif.
+- Lepaskan semua tombol sebelum berganti profil. Output lama dilepas, dan tombol yang sudah terpantau sedang ditahan menunggu dilepas sebelum aktif pada profil baru. Lepaskan tombol juga sebelum membuka aplikasi pertama kali.
+- Data profil ada di `profiles.ini` di samping EXE. Jangan menghapus file ini jika ingin mempertahankan profil. Konfigurasi profil rusak akan ditolak dengan pesan, bukan ditimpa diam-diam; pulihkan file dari backup atau pindahkan file rusak secara manual untuk membuat default baru.
+- Satu tombol fisik hanya boleh punya satu fungsi di setiap profil; beberapa tombol fisik boleh menghasilkan output yang sama. Mapping tidak berantai: jika H -> P dan P -> K, H tetap menghasilkan P.
+- H -> P hanya bekerja jika H fisik masih mengirim input. Kamu bisa memilih tombol sehat lain lewat editor bila kolom H masih rusak.
 
 ## Input Viewer
 
 Klik kanan ikon tray lalu **Input Viewer** untuk menampilkan atau menyembunyikan jendela kecil. Centang berarti aktif; pilihan ini disimpan untuk pembukaan berikutnya. Default pertama kali nonaktif.
 
-Viewer menampilkan output W/A/S/D **setelah SOCD**, serta angka 1 dari tombol fisik 2. Hijau dan `[ON]` berarti aktif. Pindahkan jendela lewat judulnya; munculnya jendela tidak mengambil fokus aplikasi lain. Tombol X menyembunyikan viewer tanpa menghentikan remap. Input tetap dilacak saat tersembunyi.
+Viewer menampilkan output arah **setelah SOCD**, serta daftar output tambahan sesuai profil. Label mengikuti mapping aktif; `[ON]` berarti aktif. Pindahkan jendela lewat judulnya; munculnya jendela tidak mengambil fokus aplikasi lain. Tombol X menyembunyikan viewer tanpa menghentikan remap. Input tetap dilacak saat tersembunyi.
 
 Viewer hanya menunjukkan output yang dikelola remapper, bukan bukti bahwa game menerimanya. Gunakan windowed/borderless bila viewer tidak terlihat di fullscreen eksklusif. Posisi jendela bertahan selama sesi berjalan, tidak disimpan setelah aplikasi ditutup.
 
 | Tombol K630W | Output |
 |---|---|
-| E | W / atas |
+| Spacebar | W / atas |
 | S | A / kiri |
 | D | S / bawah |
 | F | D / kanan |
@@ -33,7 +45,7 @@ Viewer hanya menunjukkan output yang dikelola remapper, bukan bukti bahwa game m
 | First Input Priority | Pertama ditekan | Pertama ditekan |
 | Up Priority | Netral | Atas |
 
-Ketika satu tombol dilepas, arah tersisa kembali aktif. Pilihan SOCD langsung diterapkan walaupun arah sedang ditahan. SOCD hanya berlaku untuk ESDF; remap 2 menjadi 1 mengikuti tekan/lepas aslinya. Tombol lainnya tidak berubah.
+Ketika satu tombol dilepas, arah tersisa kembali aktif. Pilihan SOCD langsung diterapkan walaupun arah sedang ditahan. SOCD hanya berlaku untuk Space/S/D/F; remap 2 menjadi 1 mengikuti tekan/lepas aslinya. Tombol lainnya tidak berubah.
 
 ## Batasan
 
@@ -57,7 +69,7 @@ Jalankan PowerShell dari root proyek:
 
 Runtime portable dan compiler disimpan dalam `.tools`, tanpa pemasangan AutoHotkey global. Source vendor pada `src/Lib` disalin dari rilis resmi saat build; jangan diedit. Dependensi: AutoHotkey 2.0.33, AutoHotInterception 0.9.2, Interception 1.0.1, Ahk2Exe 1.1.37.02a2.
 
-Tes otomatis menjalankan source SOCD dan settings serta executable smoke. Tes tersebut tidak membuktikan input hardware atau game. Pengujian fisik setelah restart: pastikan ESDF menghasilkan WASD di Notepad, keyboard utama normal, setiap mode SOCD benar, diagonal dan arah + serangan berfungsi di game, lalu Keluar mengembalikan ESDF asli. Buka kembali dan pastikan pilihan SOCD tetap tersimpan.
+Tes otomatis menjalankan source SOCD, settings, mapping dan viewer serta executable smoke. Tes tersebut tidak membuktikan input hardware atau game. Pengujian fisik: pastikan Space/S/D/F menghasilkan W/A/S/D di Notepad, keyboard utama normal, setiap mode SOCD benar, diagonal dan arah + serangan berfungsi di game, lalu Keluar mengembalikan input Space/S/D/F asli. Buka kembali dan pastikan pilihan SOCD tetap tersimpan.
 
 ## Sumber dan lisensi
 
