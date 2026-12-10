@@ -2,6 +2,20 @@
 
 Aplikasi Windows x64: Spacebar pada satu K630W menjadi W, S/D/F menjadi A/S/D, serta tombol fisik 2 menjadi 1. E kembali mengirim E. Keyboard lain tidak diberi remap. Jalankan manual; tidak ada autostart, combo, atau turbo.
 
+## Download installer (MVP)
+
+Unduh **K630W-Remap-Setup-0.1.0-x64.exe** dari [GitHub Releases](https://github.com/RyoFPS/K630W/releases/latest). Mendukung Windows 10/11 x64; driver yang disertakan bukan untuk Windows ARM.
+
+1. Jalankan installer. Aplikasi dipasang untuk akun Windows saat ini, default di `%LOCALAPPDATA%\Programs\K630W Remap`, beserta shortcut Start Menu dan uninstaller.
+2. Jika Interception belum terpasang, installer menawarkan pemasangan driver. Langkah ini meminta izin administrator (UAC) dan membutuhkan restart Windows. Jika dilewati, jalankan **Install Driver.cmd** di folder instalasi sebelum memakai remapper.
+3. Buka **K630W Remap** dari Start Menu, lalu kalibrasi K630W dengan menekan dan melepas S seperti petunjuk aplikasi.
+
+Update pada folder instalasi yang sama mempertahankan `settings.ini` dan `profiles.ini`. Uninstall menghapus aplikasi, tetapi mempertahankan dua file pengaturan tersebut dan driver Interception yang mungkin dipakai aplikasi lain. Driver dapat dihapus terpisah melalui **Uninstall Driver.cmd** sebelum uninstall aplikasi.
+
+Untuk pindah dari versi portable, tutup kedua aplikasi lalu salin `settings.ini` dan `profiles.ini` sendiri dari folder portable ke folder instalasi. Installer tidak menyertakan konfigurasi perangkat/profil pribadi. Paket installer belum ditandatangani dengan sertifikat code signing.
+
+`SHA256SUMS.txt` pada release berisi checksum installer. Bagian berikut juga berlaku untuk penggunaan portable dari folder `dist`.
+
 ## Penggunaan
 
 1. Driver Interception sudah dipasang pada PC ini. **Restart Windows sekali sebelum memakai aplikasi.** Untuk PC lain, jalankan `dist/Install Driver.cmd`, setujui UAC, lalu restart.
@@ -66,6 +80,16 @@ Jalankan PowerShell dari root proyek:
 .\tools\build.ps1
 .\tools\verify.ps1
 ```
+
+Untuk membuat dan memeriksa installer versi 0.1.0 (memerlukan GitHub CLI terautentikasi untuk mengambil compiler resmi):
+
+```powershell
+.\tools\setup-installer.ps1
+.\tools\build-installer.ps1
+.\tools\test-installer.ps1
+```
+
+Build installer memakai Inno Setup 7.1.1 di `.tools/inno` dan menghasilkan EXE + SHA256SUMS.txt di `release`. Tes installer menggunakan folder `.tools/installer-test`, tanpa memasang/menghapus driver, serta menolak berjalan jika aplikasi sudah terdaftar sebagai instalasi pengguna. Tutup instance remapper sebelum menjalankan smoke test EXE.
 
 Runtime portable dan compiler disimpan dalam `.tools`, tanpa pemasangan AutoHotkey global. Source vendor pada `src/Lib` disalin dari rilis resmi saat build; jangan diedit. Dependensi: AutoHotkey 2.0.33, AutoHotInterception 0.9.2, Interception 1.0.1, Ahk2Exe 1.1.37.02a2.
 

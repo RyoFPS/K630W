@@ -4,3 +4,4 @@ dist/settings.ini
 dist/profiles.ini
 dist/profiles.ini.*.tmp
 *.log
+release/
